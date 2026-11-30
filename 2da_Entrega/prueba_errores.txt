@@ -1,0 +1,44 @@
+//* ====================================================== *//
+//*  prueba_errores.txt - Errores a proposito - Grupo 4     *//
+//*  Los errores lexicos y semanticos NO cortan el analisis *//
+//*  El error sintactico (falta ENDIF) va al final porque   *//
+//*  ese si corta el analisis.                              *//
+//* ====================================================== *//
+
+DECLARE.SECTION
+    [a, b] := [FLOAT, INTEGER]
+    [s] := [STRING]
+
+    //* ERROR: desbalance, 2 variables y 3 tipos *//
+    [x, y] := [FLOAT, INTEGER, STRING]
+
+    //* ERROR: desbalance, 3 variables y 1 tipo *//
+    [c, d, e] := [FLOAT]
+
+    //* ERROR: variable 'a' declarada dos veces *//
+    [a] := [INTEGER]
+ENDDECLARE.SECTION
+
+PROGRAM.SECTION
+
+    //* --- Errores semanticos --- *//
+    z ::= 3                       //* ERROR: variable no declarada *//
+    a ::= "texto"                 //* ERROR: String asignado a variable Float *//
+    b ::= "otro texto"            //* ERROR: String asignado a variable Integer *//
+    b ::= 2.5                     //* ERROR: Float asignado a variable Integer *//
+    s ::= 10                      //* ERROR: Integer asignado a variable String *//
+    a ::= s + 1                   //* ERROR: String usado en una suma *//
+    write w                       //* ERROR: variable no declarada *//
+    b ::= PROMR(a; <=; [1, 2])    //* ERROR: PROMR da Float, b es Integer *//
+    a ::= PROMR(s; <=; [1, 2])    //* ERROR: el pivot de PROMR es String *//
+
+    //* --- Errores lexicos --- *//
+    b ::= 70000                   //* ERROR: entero fuera de rango *//
+    s ::= "1234567890123456789012345678901"   //* ERROR: string de mas de 30 caracteres *//
+    a ::= 5 @                     //* ERROR: caracter invalido *//
+
+    //* --- Error sintactico: falta el ENDIF --- *//
+    IF (a < 10)
+        write a
+
+ENDPROGRAM.SECTION

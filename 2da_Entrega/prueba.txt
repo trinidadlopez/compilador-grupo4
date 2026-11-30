@@ -1,0 +1,76 @@
+//* ====================================================== *//
+//*  prueba.txt - Prueba del analizador sintactico          *//
+//*  Grupo 4 - Tema especial: PROMR                         *//
+//*  Programa completo y valido: no debe dar errores        *//
+//*  (los errores a proposito estan en prueba_errores.txt)  *//
+//* ====================================================== *//
+
+//* --- Comentario anidado en un solo nivel --- *//
+//*
+    IF (a <= 30)
+        b ::= "correcto" //* asignacion string *//
+    ENDIF
+*//
+
+//* ============ DECLARACIONES ============ *//
+DECLARE.SECTION
+    [a1, b1] := [FLOAT, INTEGER]
+    [p1, p2, p3] := [FLOAT, FLOAT, INT]
+    [nombre, saludo] := [STRING, STRING]
+    [contador, total, pivote, resul] := [INTEGER, FLOAT, INTEGER, FLOAT]
+ENDDECLARE.SECTION
+
+//* ============ PROGRAMA ============ *//
+PROGRAM.SECTION
+
+    //* --- Asignaciones simples --- *//
+    b1 ::= 10
+    a1 ::= 99999.99
+    p1 ::= 99.
+    p2 ::= .9999
+    p3 ::= b1
+    nombre ::= "HOLA MUNDO"
+    saludo ::= "@sdADaSjfla%dfg"
+
+    //* --- Expresiones: suma, resta, multiplicacion, division y parentesis --- *//
+    total ::= a1 + b1 * 2 - (p1 / 3)
+    a1 ::= b1                            //* Float recibe Integer: permitido *//
+    contador ::= (b1 + 5) * 2
+
+    //* --- WHILE con condicion simple --- *//
+    contador ::= 0
+    WHILE (contador < 10)
+        contador ::= contador + 1
+        write contador
+    ENDWHILE
+
+    //* --- IF con AND --- *//
+    IF ((a1 >= 1) AND (b1 != 0))
+        write "a1 y b1 cumplen la condicion"
+    ENDIF
+
+    //* --- IF con OR, anidado dentro de un WHILE --- *//
+    while (p3 > 0)
+        if ((p3 == 5) OR (p3 <= 2))
+            write p3
+        endif
+        p3 ::= p3 - 1
+    endwhile
+
+    //* --- WRITE de cada tipo --- *//
+    write "ewr"
+    write 99.999
+    write 42
+    write total
+    write nombre
+
+    //* ============ TEMA DEL GRUPO: PROMR ============ *//
+    pivote ::= 5
+    resul ::= PROMR(pivote; <=; [10, 35, 4, 5])      //* promedio 4.5 *//
+    pivote ::= 12
+    resul ::= PROMR(pivote; <=; [2, 2, 2, 4, 10])    //* promedio 4 *//
+    resul ::= PROMR(pivote; <=; [1.5, 2.5, 30])      //* lista con reales *//
+    resul ::= PROMR(pivote; <=; [])                  //* aviso: la lista esta vacia *//
+    write resul
+
+ENDPROGRAM.SECTION
