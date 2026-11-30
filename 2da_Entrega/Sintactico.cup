@@ -1,4 +1,5 @@
 import java_cup.runtime.Symbol;
+import java.util.ArrayList;
 
 /* ------------------------------------------------------------------ */
 /* Manejo de errores: se informan en la salida con linea y columna     */
@@ -22,6 +23,56 @@ parser code {:
 :};
 
 /* ------------------------------------------------------------------ */
+/* Controles semanticos (paso 5)                                       */
+/* Los tipos se manejan como texto: "Integer", "Float", "String".      */
+/* ERR marca una expresion que ya tuvo un error, para no repetirlo.    */
+/* ------------------------------------------------------------------ */
+action code {:
+
+    static final String INTEGER = "Integer";
+    static final String FLOAT   = "Float";
+    static final String STRING  = "String";
+    static final String ERR     = "ERR";
+
+    void errorSemantico(int linea, String mensaje) {
+        Salida.error("ERROR SEMANTICO (linea " + linea + "): " + mensaje);
+    }
+
+    /* Tipo de una variable usada en el programa. Si no fue declarada, error. */
+    String tipoVariable(String id, int linea) {
+        String tipo = TablaSimbolos.getTipo(id);
+        if (tipo == null) {
+            errorSemantico(linea, "variable '" + id + "' no declarada");
+            return ERR;
+        }
+        return tipo;
+    }
+
+    /* Tipo resultante de una operacion aritmetica (+ - * /). */
+    String tipoOperacion(String a, String b, String operador, int linea) {
+        if (a == ERR || b == ERR) return ERR;
+        if (a == STRING || b == STRING) {
+            errorSemantico(linea, "no se puede usar un String en la operacion '" + operador + "'");
+            return ERR;
+        }
+        if (a == FLOAT || b == FLOAT) return FLOAT;
+        return INTEGER;
+    }
+
+    /* Una variable Float puede recibir un Integer; el resto tiene que coincidir. */
+    void controlarAsignacion(String id, String tipoValor, int linea) {
+        String tipoVar = tipoVariable(id, linea);
+        if (tipoVar == ERR || tipoValor == ERR) return;
+        boolean compatible = tipoVar.equals(tipoValor)
+                          || (tipoVar.equals(FLOAT) && tipoValor.equals(INTEGER));
+        if (!compatible) {
+            errorSemantico(linea, "tipos incompatibles: no se puede asignar un " + tipoValor
+                           + " a la variable '" + id + "' de tipo " + tipoVar);
+        }
+    }
+:};
+
+/* ------------------------------------------------------------------ */
 /* Terminales (los mismos nombres que devuelve Lexico.flex)            */
 /* ------------------------------------------------------------------ */
 terminal DECLARE_SECTION, ENDDECLARE_SECTION, PROGRAM_SECTION, ENDPROGRAM_SECTION;
@@ -35,15 +86,18 @@ terminal PUNTO_COMA, COMA, ASIGNAR, ASIG_TIPO, DOS_PUNTOS;
 terminal String ID, INT, REAL, STRING;
 
 /* ------------------------------------------------------------------ */
-/* No terminales                                                       */
+/* No terminales. Los que tienen tipo devuelven un valor (RESULT)      */
+/* que usan las reglas de arriba para hacer los controles.             */
 /* ------------------------------------------------------------------ */
 non terminal pgm, bloque_declaracion, lista_declaracion, declaracion;
-non terminal lista_ids, lista_tipos, tipo;
+non terminal ArrayList<String> lista_ids, lista_tipos;
+non terminal String tipo;
 non terminal programa, lista_sentencias, sentencia;
 non terminal asignacion, iteracion, seleccion, escritura;
-non terminal lista_opcional, lista_constantes, constante;
-non terminal condicion, comparacion, comparador, promedio;
-non terminal expresion, termino, factor;
+non terminal Integer lista_opcional, lista_constantes;
+non terminal constante;
+non terminal condicion, comparacion, comparador;
+non terminal String promedio, expresion, termino, factor;
 
 start with pgm;
 
@@ -51,6 +105,7 @@ start with pgm;
 /* Gramatica. Solo imprimen las reglas que "hacen algo" (pide el TP).  */
 /* Las reglas de paso (lista -> elemento, sentencia -> asignacion...)  */
 /* no imprimen nada.                                                   */
+/* En las acciones, "xleft" es la linea donde aparece el simbolo x.    */
 /* ------------------------------------------------------------------ */
 
 pgm ::= bloque_declaracion programa
@@ -65,22 +120,41 @@ lista_declaracion ::= lista_declaracion declaracion
                     | declaracion
                     ;
 
-declaracion ::= COR_IZQ lista_ids COR_DER ASIG_TIPO COR_IZQ lista_tipos COR_DER
-        {: Salida.println("Regla: declaracion de variables"); :}
-              /* TODO paso 5: comparar cantidad de ids y de tipos, cargar tipos en la TS */
+/* [a, b] := [FLOAT, INTEGER]: se asigna cada tipo a la variable de su posicion */
+declaracion ::= COR_IZQ:c lista_ids:ids COR_DER ASIG_TIPO COR_IZQ lista_tipos:tipos COR_DER
+        {:
+            Salida.println("Regla: declaracion de variables " + ids + " := " + tipos);
+            if (ids.size() != tipos.size()) {
+                errorSemantico(cleft, "la declaracion tiene " + ids.size() + " variable(s) y "
+                               + tipos.size() + " tipo(s)");
+            }
+            int cantidad = Math.min(ids.size(), tipos.size());
+            for (int i = 0; i < cantidad; i++) {
+                String id = ids.get(i);
+                if (TablaSimbolos.getTipo(id) != null) {
+                    errorSemantico(cleft, "variable '" + id + "' declarada mas de una vez");
+                } else {
+                    TablaSimbolos.setTipo(id, tipos.get(i));
+                }
+            }
+        :}
       ;
 
-lista_ids ::= lista_ids COMA ID
-            | ID
+lista_ids ::= lista_ids:lista COMA ID:id
+        {: lista.add(id); RESULT = lista; :}
+            | ID:id
+        {: RESULT = new ArrayList<String>(); RESULT.add(id); :}
             ;
 
-lista_tipos ::= lista_tipos COMA tipo
-              | tipo
+lista_tipos ::= lista_tipos:lista COMA tipo:t
+        {: lista.add(t); RESULT = lista; :}
+              | tipo:t
+        {: RESULT = new ArrayList<String>(); RESULT.add(t); :}
               ;
 
-tipo ::= TIPO_STRING
-       | TIPO_INTEGER
-       | TIPO_FLOAT
+tipo ::= TIPO_STRING   {: RESULT = STRING; :}
+       | TIPO_INTEGER  {: RESULT = INTEGER; :}
+       | TIPO_FLOAT    {: RESULT = FLOAT; :}
        ;
 
 programa ::= PROGRAM_SECTION lista_sentencias ENDPROGRAM_SECTION
@@ -97,13 +171,15 @@ sentencia ::= asignacion
             | escritura
             ;
 
-asignacion ::= ID ASIGNAR expresion
-        {: Salida.println("Regla: asignacion de expresion"); :}
-             | ID ASIGNAR STRING
-        {: Salida.println("Regla: asignacion de string"); :}
-             | ID ASIGNAR promedio
-        {: Salida.println("Regla: asignacion de PROMR"); :}
-             /* TODO paso 5: variable declarada y tipos compatibles */
+asignacion ::= ID:id ASIGNAR expresion:t
+        {: Salida.println("Regla: asignacion de expresion");
+           controlarAsignacion(id, t, idleft); :}
+             | ID:id ASIGNAR STRING
+        {: Salida.println("Regla: asignacion de string");
+           controlarAsignacion(id, STRING, idleft); :}
+             | ID:id ASIGNAR promedio:t
+        {: Salida.println("Regla: asignacion de PROMR");
+           controlarAsignacion(id, t, idleft); :}
       ;
 
 iteracion ::= WHILE PAREN_IZQ condicion PAREN_DER lista_sentencias ENDWHILE
@@ -116,26 +192,43 @@ seleccion ::= IF PAREN_IZQ condicion PAREN_DER lista_sentencias ENDIF
 
 escritura ::= WRITE STRING
         {: Salida.println("Regla: WRITE de string"); :}
-            | WRITE ID
-        {: Salida.println("Regla: WRITE de variable"); :}
+            | WRITE ID:id
+        {: Salida.println("Regla: WRITE de variable");
+           tipoVariable(id, idleft); :}
             | WRITE INT
         {: Salida.println("Regla: WRITE de entero"); :}
             | WRITE REAL
         {: Salida.println("Regla: WRITE de real"); :}
       ;
 
-promedio ::= PROMR PAREN_IZQ ID PUNTO_COMA OP_MENOR_IGUAL PUNTO_COMA
-             COR_IZQ lista_opcional COR_DER PAREN_DER
-        {: Salida.println("Regla: PROMR"); :}
+/* PROMR devuelve un promedio, por eso su tipo es Float */
+promedio ::= PROMR:p PAREN_IZQ ID:pivot PUNTO_COMA OP_MENOR_IGUAL PUNTO_COMA
+             COR_IZQ lista_opcional:cantidad COR_DER PAREN_DER
+        {:
+            Salida.println("Regla: PROMR");
+            String tipoPivot = tipoVariable(pivot, pivotleft);
+            if (tipoPivot == STRING) {
+                errorSemantico(pivotleft, "el pivot de PROMR debe ser numerico y '"
+                               + pivot + "' es String");
+            }
+            if (cantidad == 0) {
+                Salida.println("Aviso (linea " + pleft + "): PROMR - La lista esta vacia. Se asignara 0");
+            }
+            RESULT = FLOAT;
+        :}
       ;
 
+/* devuelve la cantidad de constantes de la lista (0 si esta vacia) */
 lista_opcional ::= /* vacio */
-                   /* TODO: aca se puede emitir "La lista esta vacia" si la catedra lo pide en esta entrega */
-                 | lista_constantes
+        {: RESULT = 0; :}
+                 | lista_constantes:n
+        {: RESULT = n; :}
                  ;
 
-lista_constantes ::= lista_constantes COMA constante
+lista_constantes ::= lista_constantes:n COMA constante
+        {: RESULT = n + 1; :}
                    | constante
+        {: RESULT = 1; :}
                    ;
 
 constante ::= INT
@@ -150,8 +243,13 @@ condicion ::= comparacion
         {: Salida.println("Regla: condicion con OR"); :}
       ;
 
-comparacion ::= expresion comparador expresion
-        {: Salida.println("Regla: comparacion"); :}
+comparacion ::= expresion:a comparador expresion:b
+        {:
+            Salida.println("Regla: comparacion");
+            if (a == STRING || b == STRING) {
+                errorSemantico(aleft, "no se pueden comparar valores de tipo String");
+            }
+        :}
       ;
 
 comparador ::= OP_MAYOR
@@ -162,22 +260,33 @@ comparador ::= OP_MAYOR
              | OP_DIFERENTE
              ;
 
-expresion ::= expresion OP_SUMA termino
-        {: Salida.println("Regla: suma"); :}
-            | expresion OP_RESTA termino
-        {: Salida.println("Regla: resta"); :}
-            | termino
+/* Cada nivel devuelve el tipo de la expresion (Integer, Float, String o ERR) */
+expresion ::= expresion:a OP_SUMA:o termino:b
+        {: Salida.println("Regla: suma");
+           RESULT = tipoOperacion(a, b, "+", oleft); :}
+            | expresion:a OP_RESTA:o termino:b
+        {: Salida.println("Regla: resta");
+           RESULT = tipoOperacion(a, b, "-", oleft); :}
+            | termino:t
+        {: RESULT = t; :}
             ;
 
-termino ::= termino OP_MULT factor
-        {: Salida.println("Regla: multiplicacion"); :}
-          | termino OP_DIV factor
-        {: Salida.println("Regla: division"); :}
-          | factor
+termino ::= termino:a OP_MULT:o factor:b
+        {: Salida.println("Regla: multiplicacion");
+           RESULT = tipoOperacion(a, b, "*", oleft); :}
+          | termino:a OP_DIV:o factor:b
+        {: Salida.println("Regla: division");
+           RESULT = tipoOperacion(a, b, "/", oleft); :}
+          | factor:f
+        {: RESULT = f; :}
           ;
 
-factor ::= PAREN_IZQ expresion PAREN_DER
-         | ID
+factor ::= PAREN_IZQ expresion:e PAREN_DER
+        {: RESULT = e; :}
+         | ID:id
+        {: RESULT = tipoVariable(id, idleft); :}
          | INT
+        {: RESULT = INTEGER; :}
          | REAL
+        {: RESULT = FLOAT; :}
          ;

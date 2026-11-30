@@ -16,15 +16,34 @@ public class TablaSimbolos {
         }
     }
 
+    /** Tipo de una variable (Integer, Float o String), o null si no fue declarada. */
+    public static String getTipo(String id) {
+        String[] fila = tabla.get(id + "|ID");
+        if (fila == null || fila[2].isEmpty()) {
+            return null;
+        }
+        return fila[2];
+    }
+
+    /** Guarda el tipo de una variable; lo llama el parser al reducir una declaracion. */
+    public static void setTipo(String id, String tipo) {
+        String[] fila = tabla.get(id + "|ID");
+        if (fila == null) {
+            agregar(id, "ID", tipo, "_", "_");
+        } else {
+            fila[2] = tipo;
+        }
+    }
+
     public static void limpiar() {
         tabla.clear();
     }
 
     public static void guardar(String archivo) throws IOException {
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format("%-35s%-10s%-6s%-35s%-6s%n", "NOMBRE", "TOKEN", "TIPO", "VALOR", "LONG"));
+        sb.append(String.format("%-35s%-10s%-9s%-35s%-6s%n", "NOMBRE", "TOKEN", "TIPO", "VALOR", "LONG"));
         for (String[] fila : tabla.values()) {
-            sb.append(String.format("%-35s%-10s%-6s%-35s%-6s%n", fila[0], fila[1], fila[2], fila[3], fila[4]));
+            sb.append(String.format("%-35s%-10s%-9s%-35s%-6s%n", fila[0], fila[1], fila[2], fila[3], fila[4]));
         }
         Files.write(Paths.get(archivo), sb.toString().getBytes(StandardCharsets.UTF_8));
     }
