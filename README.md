@@ -1,5 +1,7 @@
 # Compilador – 1ª entrega (Analizador Léxico)
 
+> **2ª entrega (Analizador Sintáctico con Java CUP):** está en la carpeta [`2da_Entrega/`](2da_Entrega/). Ver [`2da_Entrega/README.md`](2da_Entrega/README.md).
+
 **Materia:** Teoría de la Computación I – UNLu – 2026
 **Grupo:** 4
 **Tema especial asignado:** PROMR (más los temas comunes)
