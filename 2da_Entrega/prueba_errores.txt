@@ -33,7 +33,10 @@ PROGRAM.SECTION
     a ::= PROMR(s; <=; [1, 2])    //* ERROR: el pivot de PROMR es String *//
 
     //* --- Errores lexicos --- *//
-    b ::= 70000                   //* ERROR: entero fuera de rango *//
+    b ::= 32767                   //* valido: es el maximo de 16 bits *//
+    b ::= 32768                   //* ERROR: entero fuera de rango *//
+    //* ERROR en la linea de abajo: comentario anidado en mas de un nivel *//
+    //* uno //* dos //* tres *// *// *//
     s ::= "1234567890123456789012345678901"   //* ERROR: string de mas de 30 caracteres *//
     a ::= 5 @                     //* ERROR: caracter invalido *//
 

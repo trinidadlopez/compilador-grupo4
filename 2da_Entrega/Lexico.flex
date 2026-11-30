@@ -84,8 +84,9 @@ ESPACIO_BLANCO   = {TERMINADOR_LINEA} | [ \t\f]
   /* Si la constante esta fuera de rango se informa el error, no se agrega
      a la tabla de simbolos, pero se devuelve el token igual para que el
      parser no genere un error de sintaxis en cascada. */
-  {INT}     { if (Double.parseDouble(yytext()) > 65535)
-                  Salida.error("ERROR LEXICO (linea " + (yyline + 1) + "): entero fuera de rango (maximo 65535): " + yytext());
+  /* Enteros de 16 bits con signo: el maximo es 32767 */
+  {INT}     { if (Double.parseDouble(yytext()) > 32767)
+                  Salida.error("ERROR LEXICO (linea " + (yyline + 1) + "): entero fuera de rango (maximo 32767): " + yytext());
               else
                   TablaSimbolos.agregar("_" + yytext(), "CTE_E", "_", yytext(), "_");
               return tok(sym.INT); }
@@ -112,7 +113,12 @@ ESPACIO_BLANCO   = {TERMINADOR_LINEA} | [ \t\f]
 }
 
 <COMENT> {
-  "//*"     { nivel++; }
+  /* Se permite un solo nivel de anidamiento (nivel maximo 2).
+     Si se abre un tercer nivel se informa el error, pero se sigue
+     contando para que cada cierre siga emparejado con su apertura. */
+  "//*"     { nivel++;
+              if (nivel > 2)
+                  Salida.error("ERROR LEXICO (linea " + (yyline + 1) + "): los comentarios solo pueden anidarse en un nivel"); }
   "*//"     { nivel--; if (nivel == 0) yybegin(YYINITIAL); }
   [^]       { }
   <<EOF>>   { yybegin(YYINITIAL);

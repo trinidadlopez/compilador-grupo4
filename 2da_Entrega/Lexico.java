@@ -898,8 +898,8 @@ class Lexico implements java_cup.runtime.Scanner {
           // fall through
           case 54: break;
           case 10:
-            { if (Double.parseDouble(yytext()) > 65535)
-                  Salida.error("ERROR LEXICO (linea " + (yyline + 1) + "): entero fuera de rango (maximo 65535): " + yytext());
+            { if (Double.parseDouble(yytext()) > 32767)
+                  Salida.error("ERROR LEXICO (linea " + (yyline + 1) + "): entero fuera de rango (maximo 32767): " + yytext());
               else
                   TablaSimbolos.agregar("_" + yytext(), "CTE_E", "_", yytext(), "_");
               return tok(sym.INT);
@@ -1035,6 +1035,8 @@ class Lexico implements java_cup.runtime.Scanner {
           case 78: break;
           case 34:
             { nivel++;
+              if (nivel > 2)
+                  Salida.error("ERROR LEXICO (linea " + (yyline + 1) + "): los comentarios solo pueden anidarse en un nivel");
             }
           // fall through
           case 79: break;

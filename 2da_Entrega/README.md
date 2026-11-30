@@ -78,13 +78,14 @@ ENDPROGRAM.SECTION
 - **Condiciones:** una comparación simple, o dos comparaciones entre paréntesis unidas por `AND` / `OR`.
 - **WRITE:** de una constante string, de una constante numérica o de una variable.
 - **PROMR:** `id ::= PROMR(pivot; <=; [lista de constantes])`. La lista puede estar vacía.
-- **Comentarios:** `//* ... *//`, con un nivel de anidamiento.
+- **Comentarios:** `//* ... *//`, con un solo nivel de anidamiento (un tercer nivel da error léxico).
+- **Enteros:** 16 bits con signo, de 0 a 32767.
 
 ## Controles que realiza
 
 | Tipo de error | Ejemplo | Mensaje |
 |---|---|---|
-| Léxico | `70000`, `@`, string de más de 30 caracteres | `ERROR LEXICO (linea N): ...` |
+| Léxico | `32768` (máximo 32767), `@`, string de más de 30 caracteres, comentario anidado en más de un nivel | `ERROR LEXICO (linea N): ...` |
 | Sintáctico | falta `ENDIF` | `ERROR SINTACTICO (linea N, columna M): token inesperado '...'` |
 | Declaración desbalanceada | `[x, y] := [FLOAT]` | `la declaracion tiene 2 variable(s) y 1 tipo(s)` |
 | Declaración repetida | `a` declarada en dos líneas | `variable 'a' declarada mas de una vez` |
